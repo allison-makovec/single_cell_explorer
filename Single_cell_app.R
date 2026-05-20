@@ -509,6 +509,27 @@ server <- function(input, output, session) {
              width = 8, height = 6, dpi = 300)
     }
   )
+  output$gene_violin_summary <- renderDT({
+    req(seurat_obj(), nzchar(input$genes_violin), input$violin_group)
+    
+    genes <- trimws(unlist(strsplit(input$genes_violin, ",")))
+    genes <- genes[genes %in% rownames(seurat_obj())]
+    validate(need(length(genes) > 0, "No valid genes entered"))
+    
+    group_var <- input$violin_group
+    validate(need(group_var %in% colnames(seurat_obj()@meta.data), "Invalid group variable"))
+    
+    df <- FetchData(seurat_obj(), vars = c(genes, group_var))
+    
+    summary_df <- df %>%
+      tidyr::pivot_longer(cols = all_of(genes), names_to = "gene", values_to = "expr") %>%
+      group_by(.data[[group_var]], gene) %>%
+      summarise(mean_expr = round(mean(expr, na.rm = TRUE), 3), .groups = "drop") %>%
+      rename(group = !!group_var)
+    
+    datatable(summary_df, options = list(pageLength = 10, scrollX = TRUE))
+  })
+  
   
   
   # ---- Filtered Gene violins ----
@@ -566,6 +587,31 @@ server <- function(input, output, session) {
              width = 8, height = 6, dpi = 300)
     }
   )
+  output$filtered_violin_summary <- renderDT({
+    req(seurat_obj(), nzchar(input$filtered_genes),
+        input$filtered_violin_group, input$filter_var, input$filter_value)
+    
+    genes <- trimws(unlist(strsplit(input$filtered_genes, ",")))
+    genes <- genes[genes %in% rownames(seurat_obj())]
+    validate(need(length(genes) > 0, "No valid genes entered"))
+    
+    group_var <- input$filtered_violin_group
+    validate(need(group_var %in% colnames(seurat_obj()@meta.data), "Invalid group variable"))
+    
+    cells_to_keep <- rownames(filtered_metadata())
+    obj_filtered <- subset(seurat_obj(), cells = cells_to_keep)
+    
+    df <- FetchData(obj_filtered, vars = c(genes, group_var))
+    
+    summary_df <- df %>%
+      tidyr::pivot_longer(cols = all_of(genes), names_to = "gene", values_to = "expr") %>%
+      group_by(.data[[group_var]], gene) %>%
+      summarise(mean_expr = round(mean(expr, na.rm = TRUE), 3), .groups = "drop") %>%
+      rename(group = !!group_var)
+    
+    datatable(summary_df, options = list(pageLength = 10, scrollX = TRUE))
+  })
+  
   
 }
 # ---------- Run App ----------
